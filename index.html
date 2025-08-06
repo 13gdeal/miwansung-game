@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>천공의 눈물 - 2D 점프맵 게임</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+        
+        .menu-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .game-title {
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+        
+        .game-subtitle {
+            font-size: 1.2rem;
+            color: #e0e6ff;
+            margin-bottom: 3rem;
+            text-align: center;
+            font-style: italic;
+        }
+        
+        .difficulty-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .difficulty-btn {
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 300px;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .difficulty-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .difficulty-btn:hover::before {
+            left: 100%;
+        }
+        
+        .easy {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+        }
+        
+        .normal {
+            background: linear-gradient(45deg, #2196F3, #1976D2);
+        }
+        
+        .hard {
+            background: linear-gradient(45deg, #FF9800, #F57C00);
+        }
+        
+        .hardcore {
+            background: linear-gradient(45deg, #F44336, #D32F2F);
+        }
+        
+        .difficulty-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+        
+        .game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: linear-gradient(180deg, #87CEEB 0%, #98FB98 100%);
+            border: 2px solid #333;
+        }
+        
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 600;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+        
+        .story-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+        
+        .story-overlay.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .story-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 2rem;
+            border-radius: 15px;
+            max-width: 600px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .story-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+        
+        .story-text {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 2rem;
+        }
+        
+        .continue-btn {
+            padding: 0.8rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .continue-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+        
+        .controls-info {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: white;
+            font-size: 0.9rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            text-align: right;
+        }
+        
+        @media (max-width: 768px) {
+            .game-title {
+                font-size: 2.5rem;
+            }
+            
+            .difficulty-btn {
+                min-width: 250px;
+                font-size: 1rem;
+            }
+            
+            .story-content {
+                margin: 1rem;
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 메인 메뉴 화면 -->
+        <div class="menu-screen" id="menuScreen">
+            <h1 class="game-title">천공의 눈물</h1>
+            <p class="game-subtitle">잃어버린 빛을 되찾기 위한 구름 위 아찔한 여정</p>
+            
+            <div class="difficulty-buttons">
+                <button class="difficulty-btn easy" onclick="startGame('easy')">
+                    <div>🌟 쉬움</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem;">2단 점프 가능</div>
+                </button>
+                
+                <button class="difficulty-btn normal" onclick="startGame('normal')">
+                    <div>⚡ 보통</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem;">일반 세이브 있음</div>
+                </button>
+                
+                <button class="difficulty-btn hard" onclick="startGame('hard')">
+                    <div>🔥 어려움</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem;">세이브 적음</div>
+                </button>
+                
+                <button class="difficulty-btn hardcore" onclick="startGame('hardcore')">
+                    <div>💀 하드코어</div>
+                    <div style="font-size: 0.9rem; margin-top: 0.5rem;">세이브 없음</div>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 스토리 오버레이 -->
+        <div class="story-overlay" id="storyOverlay">
+            <div class="story-content">
+                <h2 class="story-title" id="storyTitle">프롤로그: 쓰러져가는 대지</h2>
+                <p class="story-text" id="storyText">
+                    한때 생명력으로 넘치던 평화로운 땅 '아르테라'. 하지만 어느 날, 탐욕스러운 어둠의 마법사가 퍼뜨린 '그림자 저주'에 뒤덮인다. 
+                    저주는 대지의 빛을 모두 빨아들였고, 강은 마르고 숲은 시들었으며 사람들은 활기를 잃어갔다.
+                </p>
+                <button class="continue-btn" onclick="continueStory()">계속하기</button>
+            </div>
+        </div>
+        
+        <!-- 게임 캔버스 -->
+        <canvas class="game-canvas" id="gameCanvas" width="1200" height="800"></canvas>
+        
+        <!-- HUD -->
+        <div class="hud" id="hud">
+            <div>생명: ❤️❤️❤️</div>
+            <div>점수: 0</div>
+            <div>스테이지: 1-1</div>
+        </div>
+        
+        <!-- 조작법 안내 -->
+        <div class="controls-info">
+            <div>조작법:</div>
+            <div>← → 이동</div>
+            <div>스페이스바: 점프</div>
+            <div>R: 재시작</div>
+        </div>
+    </div>
+
+    <script>
+        // 게임 상태 관리
+        let gameState = {
+            difficulty: 'normal',
+            lives: 3,
+            score: 0,
+            stage: '1-1',
+            storyIndex: 0,
+            canDoubleJump: false,
+            savePoints: [],
+            currentSavePoint: 0
+        };
+        
+        // 스토리 데이터
+        const storyData = [
+            {
+                title: "프롤로그: 쓰러져가는 대지",
+                text: "한때 생명력으로 넘치던 평화로운 땅 '아르테라'. 하지만 어느 날, 탐욕스러운 어둠의 마법사가 퍼뜨린 '그림자 저주'에 뒤덮인다. 저주는 대지의 빛을 모두 빨아들였고, 강은 마르고 숲은 시들었으며 사람들은 활기를 잃어갔다."
+            },
+            {
+                title: "1장: 작은 날개의 용기",
+                text: "마을의 소녀 '루나'는 태어날 때부터 등에 작은 날개를 가지고 있었다. 비록 멀리 날지는 못했지만, 누구보다 가볍고 민첩한 몸놀림을 자랑했다. 시들어가는 가족과 친구들을 보며 더 이상 절망 속에만 머물 수 없다고 결심한 루나는 모두의 만류를 뿌리치고 천공의 섬을 향한 여정을 떠난다."
+            },
+            {
+                title: "게임 시작!",
+                text: "이제 루나가 되어 천공의 섬을 향한 위험한 여정을 시작해보세요. 작은 날개의 힘을 믿고, 용기를 내어 앞으로 나아가세요!"
+            }
+        ];
+        
+        // 캔버스 및 컨텍스트
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 게임 객체들
+        let player = {
+            x: 100,
+            y: 600,
+            width: 40,
+            height: 40,
+            velocityX: 0,
+            velocityY: 0,
+            speed: 5,
+            jumpPower: 15,
+            onGround: false,
+            hasDoubleJump: false,
+            color: '#FF69B4'
+        };
+        
+        let platforms = [
+            // 시작 플랫폼
+            {x: 50, y: 650, width: 200, height: 20, color: '#8B4513'},
+            {x: 300, y: 580, width: 150, height: 20, color: '#8B4513'},
+            {x: 500, y: 500, width: 120, height: 20, color: '#8B4513'},
+            {x: 700, y: 420, width: 150, height: 20, color: '#8B4513'},
+            {x: 900, y: 350, width: 120, height: 20, color: '#8B4513'},
+            {x: 1050, y: 280, width: 150, height: 20, color: '#8B4513'},
+            // 목표 지점
+            {x: 1100, y: 200, width: 100, height: 20, color: '#FFD700'}
+        ];
+        
+        let clouds = [
+            {x: 200, y: 100, size: 60},
+            {x: 500, y: 150, size: 80},
+            {x: 800, y: 80, size: 70},
+            {x: 1000, y: 120, size: 90}
+        ];
+        
+        // 키 입력 상태
+        let keys = {};
+        
+        // 이벤트 리스너
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jump();
+            }
+            
+            if (e.code === 'KeyR') {
+                resetGame();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+        
+        // 게임 시작 함수
+        function startGame(difficulty) {
+            gameState.difficulty = difficulty;
+            
+            // 난이도별 설정
+            switch(difficulty) {
+                case 'easy':
+                    gameState.canDoubleJump = true;
+                    gameState.lives = 5;
+                    break;
+                case 'normal':
+                    gameState.lives = 3;
+                    break;
+                case 'hard':
+                    gameState.lives = 2;
+                    break;
+                case 'hardcore':
+                    gameState.lives = 1;
+                    break;
+            }
+            
+            // 메뉴 숨기기
+            document.getElementById('menuScreen').classList.add('hidden');
+            
+            // 스토리 시작
+            showStory();
+        }
+        
+        // 스토리 표시
+        function showStory() {
+            const overlay = document.getElementById('storyOverlay');
+            const title = document.getElementById('storyTitle');
+            const text = document.getElementById('storyText');
+            
+            if (gameState.storyIndex < storyData.length) {
+                title.textContent = storyData[gameState.storyIndex].title;
+                text.textContent = storyData[gameState.storyIndex].text;
+                overlay.classList.add('show');
+            } else {
+                startGameLoop();
+            }
+        }
+        
+        // 스토리 계속하기
+        function continueStory() {
+            gameState.storyIndex++;
+            document.getElementById('storyOverlay').classList.remove('show');
+            
+            setTimeout(() => {
+                if (gameState.storyIndex < storyData.length) {
+                    showStory();
+                } else {
+                    startGameLoop();
+                }
+            }, 500);
+        }
+        
+        // 게임 루프 시작
+        function startGameLoop() {
+            gameLoop();
+        }
+        
+        // 점프 함수
+        function jump() {
+            if (player.onGround) {
+                player.velocityY = -player.jumpPower;
+                player.onGround = false;
+                player.hasDoubleJump = gameState.canDoubleJump;
+            } else if (player.hasDoubleJump && gameState.canDoubleJump) {
+                player.velocityY = -player.jumpPower * 0.8;
+                player.hasDoubleJump = false;
+            }
+        }
+        
+        // 플레이어 업데이트
+        function updatePlayer() {
+            // 좌우 이동
+            if (keys['ArrowLeft'] || keys['KeyA']) {
+                player.velocityX = -player.speed;
+            } else if (keys['ArrowRight'] || keys['KeyD']) {
+                player.velocityX = player.speed;
+            } else {
+                player.velocityX *= 0.8; // 마찰
+            }
+            
+            // 중력 적용
+            player.velocityY += 0.8;
+            
+            // 위치 업데이트
+            player.x += player.velocityX;
+            player.y += player.velocityY;
+            
+            // 화면 경계 체크
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+            
+            // 바닥에 떨어지면 리셋
+            if (player.y > canvas.height) {
+                loseLife();
+            }
+            
+            // 플랫폼 충돌 체크
+            player.onGround = false;
+            for (let platform of platforms) {
+                if (player.x < platform.x + platform.width &&
+                    player.x + player.width > platform.x &&
+                    player.y < platform.y + platform.height &&
+                    player.y + player.height > platform.y) {
+                    
+                    // 위에서 떨어지는 경우
+                    if (player.velocityY > 0 && player.y < platform.y) {
+                        player.y = platform.y - player.height;
+                        player.velocityY = 0;
+                        player.onGround = true;
+                        player.hasDoubleJump = gameState.canDoubleJump;
+                        
+                        // 골드 플랫폼(목표)에 도달
+                        if (platform.color === '#FFD700') {
+                            nextStage();
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 생명 잃기
+        function loseLife() {
+            gameState.lives--;
+            updateHUD();
+            
+            if (gameState.lives <= 0) {
+                gameOver();
+            } else {
+                resetPlayerPosition();
+            }
+        }
+        
+        // 플레이어 위치 리셋
+        function resetPlayerPosition() {
+            player.x = 100;
+            player.y = 600;
+            player.velocityX = 0;
+            player.velocityY = 0;
+        }
+        
+        // 다음 스테이지
+        function nextStage() {
+            gameState.score += 1000;
+            gameState.stage = '1-2'; // 간단한 예시
+            updateHUD();
+            
+            // 승리 메시지
+            alert('🎉 스테이지 클리어! 천공의 눈물에 한 걸음 더 가까워졌습니다!');
+            
+            // 새로운 스테이지 생성 (예시)
+            generateNewStage();
+        }
+        
+        // 새 스테이지 생성
+        function generateNewStage() {
+            platforms = [
+                {x: 50, y: 650, width: 150, height: 20, color: '#8B4513'},
+                {x: 250, y: 550, width: 100, height: 20, color: '#8B4513'},
+                {x: 400, y: 450, width: 80, height: 20, color: '#8B4513'},
+                {x: 550, y: 380, width: 120, height: 20, color: '#8B4513'},
+                {x: 750, y: 300, width: 100, height: 20, color: '#8B4513'},
+                {x: 900, y: 220, width: 150, height: 20, color: '#8B4513'},
+                {x: 1050, y: 150, width: 100, height: 20, color: '#FFD700'}
+            ];
+            
+            resetPlayerPosition();
+        }
+        
+        // 게임 오버
+        function gameOver() {
+            alert('💔 게임 오버! 루나의 여정이 끝났습니다. 다시 도전해보세요!');
+            resetGame();
+        }
+        
+        // 게임 리셋
+        function resetGame() {
+            // 메뉴로 돌아가기
+            document.getElementById('menuScreen').classList.remove('hidden');
+            
+            // 게임 상태 초기화
+            gameState = {
+                difficulty: 'normal',
+                lives: 3,
+                score: 0,
+                stage: '1-1',
+                storyIndex: 0,
+                canDoubleJump: false,
+                savePoints: [],
+                currentSavePoint: 0
+            };
+            
+            resetPlayerPosition();
+            updateHUD();
+        }
+        
+        // HUD 업데이트
+        function updateHUD() {
+            const hud = document.getElementById('hud');
+            const hearts = '❤️'.repeat(gameState.lives);
+            hud.innerHTML = `
+                <div>생명: ${hearts}</div>
+                <div>점수: ${gameState.score}</div>
+                <div>스테이지: ${gameState.stage}</div>
+            `;
+        }
+        
+        // 구름 그리기
+        function drawCloud(x, y, size) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.beginPath();
+            ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+            ctx.arc(x + size * 0.3, y, size * 0.4, 0, Math.PI * 2);
+            ctx.arc(x - size * 0.3, y, size * 0.4, 0, Math.PI * 2);
+            ctx.arc(x + size * 0.15, y - size * 0.3, size * 0.35, 0, Math.PI * 2);
+            ctx.arc(x - size * 0.15, y - size * 0.3, size * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        // 렌더링
+        function render() {
+            // 배경 클리어
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 구름 그리기
+            for (let cloud of clouds) {
+                drawCloud(cloud.x, cloud.y, cloud.size);
+            }
+            
+            // 플랫폼 그리기
+            for (let platform of platforms) {
+                ctx.fillStyle = platform.color;
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+                
+                // 골드 플랫폼에 반짝임 효과
+                if (platform.color === '#FFD700') {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+                }
+            }
+            
+            // 플레이어 그리기 (루나)
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // 루나의 날개 그리기
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(player.x - 5, player.y + 10, 8, 15, -0.3, 0, Math.PI * 2);
+            ctx.ellipse(player.x + player.width + 5, player.y + 10, 8, 15, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        // 게임 루프
+        function gameLoop() {
+            updatePlayer();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 초기 HUD 설정
+        updateHUD();
+        
+        // 캔버스 크기 조정
+        function resizeCanvas() {
+            const container = document.querySelector('.game-container');
+            const containerWidth = container.clientWidth;
+            const containerHeight = container.clientHeight;
+            
+            const aspectRatio = 1200 / 800;
+            let newWidth, newHeight;
+            
+            if (containerWidth / containerHeight > aspectRatio) {
+                newHeight = containerHeight;
+                newWidth = newHeight * aspectRatio;
+            } else {
+                newWidth = containerWidth;
+                newHeight = newWidth / aspectRatio;
+            }
+            
+            canvas.style.width = newWidth + 'px';
+            canvas.style.height = newHeight + 'px';
+            canvas.style.left = (containerWidth - newWidth) / 2 + 'px';
+            canvas.style.top = (containerHeight - newHeight) / 2 + 'px';
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96acf4dce417723a',t:'MTc1NDQ2Njc2NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
